@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Boxing Coach Weekly Planner</title>
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#4f46e5">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* Base styles */
+        body { font-family: 'Inter', sans-serif; }
+        
+        /* Tab navigation styles */
+        .nav-tab { transition: all 0.2s ease-in-out; }
+        .tab-active { border-color: #4f46e5; color: #4f46e5; background-color: #eef2ff; }
+        .tab-inactive { border-color: transparent; color: #6b7280; }
+        
+        /* Content visibility */
+        .content-section { display: none; }
+        .content-section.active { display: block; }
+
+        /* Flippable card styles */
+        .perspective { perspective: 1000px; }
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+        .card.is-flipped .card-inner { transform: rotateY(180deg); }
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden; /* Safari */
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .card-back { transform: rotateY(180deg); }
+        
+        /* Diagram canvas styles */
+        .diagram-canvas {
+            background-color: #312e81;
+            border-radius: 8px;
+            margin: 0.5rem auto;
+            max-width: 140px;
+            display: block;
+            width: 140px;
+            height: 140px;
+        }
+        
+        /* Loading indicators */
+        .loading-indicator {
+            display: none;
+            text-align: center;
+            padding: 1rem;
+            color: #4f46e5;
+            font-weight: 500;
+        }
+        .loading-indicator.active { display: block; }
+
+        /* Custom Modal for confirmations */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s, visibility 0.3s;
+        }
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        .modal-content {
+            background: white;
+            padding: 2rem;
+            border-radius: 0.75rem;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 90%;
+            width: 400px;
+        }
+        /* Style for drill added feedback */
+        .drill-added {
+            background-color: #10b981 !important; /* Green-500 */
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+    <div class="container mx-auto p-4 sm:p-6 lg:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl sm:text-4xl font-bold text-slate-900">Bronze Coach Training Planner</h1>
+            <p class="mt-2 text-lg text-slate-600">Your interactive guide to building effective boxing sessions.</p>
+            <div id="user-info" class="text-sm text-slate-500 mt-2 h-5"></div>
+        </header>
+
+        <!-- Navigation Tabs -->
+        <nav class="mb-8 border-b border-slate-200">
+            <ul class="flex flex-wrap -mb-px justify-center text-sm font-medium text-center">
+                <li class="mr-2">
+                    <button class="nav-tab inline-flex items-center gap-2 p-4 border-b-2 rounded-t-lg" data-tab="weekly-plan">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                        Weekly Plan
+                    </button>
+                </li>
+                <li class="mr-2">
+                    <button class="nav-tab inline-flex items-center gap-2 p-4 border-b-2 rounded-t-lg" data-tab="skills-library">
+                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+                        Skills Library
+                    </button>
+                </li>
+                <li class="mr-2">
+                    <button class="nav-tab inline-flex items-center gap-2 p-4 border-b-2 rounded-t-lg" data-tab="session-builder">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                        Session Builder
+                    </button>
+                </li>
+                <li class="mr-2">
+                    <button class="nav-tab inline-flex items-center gap-2 p-4 border-b-2 rounded-t-lg" data-tab="terminology">
+                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="9" x2="20" y2="9"></line><line x1="4" y1="15" x2="20" y2="15"></line><line x1="10" y1="3" x2="8" y2="21"></line><line x1="16" y1="3" x2="14" y2="21"></line></svg>
+                        Terminology
+                    </button>
+                </li>
+                <li>
+                    <button class="nav-tab inline-flex items-center gap-2 p-4 border-b-2 rounded-t-lg" data-tab="safety">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"></path><line x1="16" y1="8" x2="2" y2="22"></line><line x1="17.5" y1="15.5" x2="9" y2="7"></line></svg>
+                        Safety &amp; Corner
+                    </button>
+                </li>
+            </ul>
+        </nav>
+
+        <main>
+            <!-- Weekly Plan Section -->
+            <section id="weekly-plan" class="content-section">
+                <div class="text-center mb-8">
+                    <h2 class="text-2xl font-semibold text-slate-800">This Week's Focus</h2>
+                    <p class="mt-1 text-slate-600">Assign your custom sessions to the plan below.</p>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <div class="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Monday Card -->
+                        <div class="day-card bg-white p-6 rounded-xl shadow-md" data-day="monday">
+                            <div class="flex justify-between items-center mb-2">
+                                <h3 class="text-xl font-bold text-indigo-600">Monday Session</h3>
+                                <select id="monday-session-select" class="day-session-select bg-slate-100 border border-slate-300 rounded-md p-2 text-sm" data-day="monday"></select>
+                            </div>
+                            <div id="monday-drills" class="drills mt-4 space-y-3 text-slate-700 min-h-[100px] bg-slate-50 p-3 rounded-lg overflow-y-auto max-h-[200px]">
+                                {/* Empty state content will be rendered here by JS */}
+                            </div>
+                        </div>
+                        <!-- Thursday Card -->
+                        <div class="day-card bg-white p-6 rounded-xl shadow-md" data-day="thursday">
+                            <div class="flex justify-between items-center mb-2">
+                                <h3 class="text-xl font-bold text-amber-600">Thursday Session</h3>
+                                <select id="thursday-session-select" class="day-session-select bg-slate-100 border border-slate-300 rounded-md p-2 text-sm" data-day="thursday"></select>
+                            </div>
+                            <div id="thursday-drills" class="drills mt-4 space-y-3 text-slate-700 min-h-[100px] bg-slate-50 p-3 rounded-lg overflow-y-auto max-h-[200px]">
+                                {/* Empty state content will be rendered here by JS */}
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Chart Section -->
+                    <div class="bg-white p-6 rounded-xl shadow-md">
+                        <h3 class="text-xl font-bold text-center text-slate-800">Weekly Skill Distribution</h3>
+                        <div class="chart-container relative h-64 md:h-80 w-full max-w-sm mx-auto mt-4">
+                            <canvas id="focusChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Skills Library Section -->
+            <section id="skills-library" class="content-section">
+                <div class="text-center mb-8">
+                    <h2 class="text-2xl font-semibold text-slate-800">Skills Library</h2>
+                    <p class="mt-1 text-slate-600">An interactive reference of fundamental techniques. Click a card to flip it.</p>
+                </div>
+                <div id="skills-container" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6"></div>
+            </section>
+
+            <!-- Session Builder Section -->
+            <section id="session-builder" class="content-section">
+                <div class="text-center mb-8">
+                    <h2 class="text-2xl font-semibold text-slate-800">Session Builder</h2>
+                    <p class="mt-1 text-slate-600">Create, save, and manage custom training sessions.</p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="md:col-span-2 bg-white p-6 rounded-xl shadow-md">
+                        <h3 class="text-xl font-bold mb-4">Your Custom Session</h3>
+                        <div id="custom-session-plan" class="space-y-3 min-h-[200px] bg-slate-50 p-4 rounded-lg">
+                            <p class="text-slate-400">Select drills from the right to add them here.</p>
+                        </div>
+                        <div class="mt-4 flex flex-col sm:flex-row gap-2">
+                            <input type="text" id="session-name-input" placeholder="Enter Session Name" class="flex-1 p-2 border border-slate-300 rounded-md">
+                            <button id="save-session-btn" class="bg-indigo-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-indigo-700 transition-colors">Save Session</button>
+                            <button id="clear-session-btn" class="bg-red-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-red-600 transition-colors">Clear</button>
+                        </div>
+                        <div id="session-builder-message" class="text-sm mt-2 text-center h-4"></div>
+                        <div class="loading-indicator" id="session-builder-loading">Saving...</div>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow-md">
+                        <div class="h-full flex flex-col">
+                            <h3 class="text-xl font-bold mb-4">Load/Manage Sessions</h3>
+                            <select id="load-session-select" class="w-full bg-slate-100 border border-slate-300 rounded-md p-2 text-sm mb-2"></select>
+                            <div class="flex gap-2">
+                                <button id="load-selected-session-btn" class="flex-1 bg-sky-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-sky-700 transition-colors">Load</button>
+                                <button id="delete-selected-session-btn" class="flex-1 bg-red-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-red-600 transition-colors">Delete</button>
+                            </div>
+                            <div class="loading-indicator" id="saved-sessions-loading">Loading...</div>
+
+                            <div class="mt-6 border-t pt-4">
+                                <h3 class="text-xl font-bold mb-4">Coach's Combos</h3>
+                                <div id="presaved-sessions-container" class="space-y-2"></div>
+                            </div>
+                            
+                            <div class="mt-6 border-t pt-4 flex-grow flex flex-col">
+                                <h3 class="text-xl font-bold mb-4">Available Drills</h3>
+                                <div id="drill-selection" class="space-y-4 overflow-y-auto pr-2 flex-grow"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Terminology Section -->
+            <section id="terminology" class="content-section">
+                <div class="text-center mb-8">
+                    <h2 class="text-2xl font-semibold text-slate-800">Boxing Terminology</h2>
+                    <p class="mt-1 text-slate-600">Standardized terms for clear communication. Click a card to flip it.</p>
+                </div>
+                <div id="terminology-container" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6"></div>
+            </section>
+
+            <!-- Safety & Corner Section -->
+            <section id="safety" class="content-section">
+                <div class="text-center mb-8">
+                    <h2 class="text-2xl font-semibold text-slate-800">Safety & Corner Behaviour</h2>
+                    <p class="mt-1 text-slate-600">Key responsibilities for every coach. Use these as interactive checklists.</p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-white p-6 rounded-xl shadow-md">
+                        <h3 class="text-xl font-bold text-slate-800 mb-4">Pre-Session Safety Checklist</h3>
+                        <ul id="safety-checklist" class="space-y-3"></ul>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow-md">
+                        <h3 class="text-xl font-bold text-slate-800 mb-4">Corner Behaviour Guide</h3>
+                        <ul id="corner-checklist" class="space-y-3"></ul>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+    
+    <!-- Confirmation Modal -->
+    <div id="confirmation-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h3 id="modal-title" class="text-lg font-bold mb-4">Are you sure?</h3>
+            <p id="modal-message" class="text-slate-600 mb-6">This action cannot be undone.</p>
+            <div class="flex justify-center gap-4">
+                <button id="modal-confirm-btn" class="bg-red-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-red-700">Confirm</button>
+                <button id="modal-cancel-btn" class="bg-slate-200 text-slate-800 font-bold py-2 px-6 rounded-lg hover:bg-slate-300">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Main Application Script -->
+    <script type="module">
+        // Firebase SDKs
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, collection, onSnapshot, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- GLOBAL STATE & CONFIGURATION ---
+        const firebaseConfig = typeof __firebase_config !== 'undefined' 
+            ? JSON.parse(__firebase_config)
+            : {
+apiKey: "AIzaSyCTzJ6tzmoZuziwl0VGaL-4ODaFlKAwINA",
+ authDomain: "boxing-999ab.firebaseapp.com",
+ databaseURL: "https://boxing-999ab-default-rtdb.firebaseio.com",
+ projectId: "boxing-999ab",
+ storageBucket: "boxing-999ab.firebasestorage.app",
+ messagingSenderId: "824237493712",
+ appId: "1:824237493712:web:74ef0177da2c8468bd7dd5",
+ measurementId: "G-NRLPMDD1DD"
+              };
+        let db, auth, userId, isAuthReady = false;
+        let unsubscribeSessions = null; 
+
+        const state = {
+            currentTab: 'weekly-plan',
+            customSessionDrills: [],
+            savedSessions: [],
+            weeklyPlan: {
+                monday: null,
+                thursday: null,
+            },
+        };
+
+        // --- EMBEDDED APPLICATION DATA ---
+        const data = {
+            skills: [
+                { id: 'stance', name: 'Basic Stance', category: 'Footwork', description: 'Foundation for all movements.', diagram: 'drawBasicStance' },
+                { id: 'guard', name: 'Guard', category: 'Defence', description: 'Hands up, chin down, elbows in.', diagram: 'drawGuard' },
+                { id: 'step-fwd-back', name: 'Step Forward/Back', category: 'Footwork', description: 'Maintain stance while moving.', diagram: 'drawStepForwardBack' },
+                { id: 'lateral-mov', name: 'Lateral Movement', category: 'Footwork', description: 'Side to side movement.', diagram: 'drawLateralMovement' },
+                { id: 'pivot', name: 'Pivoting', category: 'Footwork', description: 'Change angles on your opponent.', diagram: 'drawPivoting' },
+                { id: 'jab', name: 'Jab', category: 'Attack', description: 'Quick, straight lead hand punch.', diagram: 'drawJab' },
+                { id: 'cross', name: 'Cross', category: 'Attack', description: 'Powerful, straight rear hand punch.', diagram: 'drawCross' },
+                { id: 'lead-hook', name: 'Lead Hook', category: 'Attack', description: 'Curving punch with the lead hand.', diagram: 'drawLeadHook' },
+                { id: 'rear-uppercut', name: 'Rear Uppercut', category: 'Attack', description: 'Upward punch with the rear hand.', diagram: 'drawRearUppercut' },
+                { id: 'parry', name: 'Parry', category: 'Defence', description: 'Deflect incoming punches.', diagram: 'drawParry' },
+                { id: 'block', name: 'Block', category: 'Defence', description: 'Absorb punches with arms/gloves.', diagram: 'drawBlock' },
+                { id: 'slip', name: 'Slip', category: 'Defence', description: 'Move head to evade straight punches.', diagram: 'drawSlip' },
+                { id: 'roll-weave', name: 'Roll / Weave', category: 'Defence', description: 'Duck under hooks and crosses.', diagram: 'drawRollWeave' },
+            ],
+            preSavedSessions: [
+                { id: 'combo-1', name: 'The Classic 1-2', description: 'Fast jab, hard cross.', drills: ['jab', 'cross'] },
+                { id: 'combo-2', name: 'Double Jab & Cross', description: 'Set up the power shot.', drills: ['jab', 'jab', 'cross'] },
+                { id: 'combo-3', name: 'Punch & Move', description: 'Create an angle after attacking.', drills: ['jab', 'cross', 'pivot'] },
+                { id: 'combo-4', name: 'Attack & Defend', description: 'Get your head off the centre line.', drills: ['jab', 'cross', 'slip'] },
+                { id: 'combo-5', name: 'Close Range Power', description: 'Work on the inside.', drills: ['lead-hook', 'rear-uppercut', 'roll-weave'] },
+            ],
+            terminology: [
+                { id: 'lead-hand', name: 'Lead Hand', definition: 'The hand positioned at the front.', diagram: 'drawLeadHand' },
+                { id: 'rear-hand', name: 'Rear Hand', definition: 'The hand positioned at the back.', diagram: 'drawRearHand' },
+                { id: 'switch-punch', name: 'Switch Punching', definition: 'Switching stance to punch.', diagram: 'drawSwitchPunching' },
+                { id: 'phase-attack', name: 'Phase Attacks', definition: 'Attacks in multiple stages.', diagram: 'drawPhaseAttacks' },
+                { id: 'first-third', name: 'First and Third', definition: 'First and last punch in a combo.', diagram: 'drawFirstAndThird' },
+                { id: 'bent-arm', name: 'Bent Arm Punches', definition: 'Hooks and uppercuts.', diagram: 'drawBentArmPunches' },
+                { id: 'keep-shape', name: 'Keep Your Shape', definition: 'Maintain stance and guard.', diagram: 'drawKeepYourShape' },
+                { id: 'distance', name: 'Distance', definition: 'Short, mid, and long range.', diagram: 'drawShortMidLongDistance' },
+                { id: 'guard-type', name: 'Closed/Open Guard', definition: 'Tight vs. loose guard.', diagram: 'drawClosedOpenGuard' },
+                { id: 'push-away', name: 'Push Away', definition: 'Create distance from opponent.', diagram: 'drawPushAway' },
+                { id: 'trunk-def', name: 'Trunk Defence', definition: 'Using body movement to defend.', diagram: 'drawTrunkDefense' },
+                { id: 'hand-arm-def', name: 'Hand/Arm Defence', definition: 'Using hands/arms to defend.', diagram: 'drawHandArmDefense' },
+                { id: 'leg-def', name: 'Leg Defence', definition: 'Using legs to defend (stepping).', diagram: 'drawLegDefense' },
+                { id: 'foot-def', name: 'Foot Defence', definition: 'Using footwork to defend.', diagram: 'drawFootDefense' },
+                { id: 'angles', name: 'Angles', definition: 'Creating advantageous positions.', diagram: 'drawAngles' },
+            ],
+            safetyChecklist: ["Check for hazards in the training area.","Ensure all boxers have hand wraps and gloves.","Verify mouthguards are fitted and available.","Check for any pre-existing injuries.","Confirm emergency contact information is on hand.","Ensure a first-aid kit is accessible."],
+            cornerChecklist: ["Stay calm and provide clear instructions.","Manage the boxer's water and mouthpiece.","Check for cuts or swelling between rounds.","Listen to the boxer's feedback.","Be prepared to stop the bout if necessary.","Offer encouragement and tactical advice."]
+        };
+        
+        // --- DIAGRAM DRAWING FUNCTIONS ---
+        const diagramFunctions = {
+            drawBasicStance: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,cx=w/2,cy=h*0.9;ctx.strokeStyle='#FFF';ctx.lineWidth=2;ctx.fillStyle='#FFF';ctx.beginPath();ctx.arc(cx,h*0.2,w*0.1,0,Math.PI*2);ctx.stroke();ctx.moveTo(cx,h*0.3);ctx.lineTo(cx,h*0.6);ctx.stroke();ctx.moveTo(cx,h*0.6);ctx.lineTo(cx-w*0.2,cy);ctx.stroke();ctx.moveTo(cx,h*0.6);ctx.lineTo(cx+w*0.2,cy);ctx.stroke(); },
+            drawGuard: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,cx=w/2;this.drawBasicStance(ctx);ctx.fillRect(cx-w*0.2,h*0.25,w*0.1,h*0.1);ctx.fillRect(cx+w*0.1,h*0.25,w*0.1,h*0.1); },
+            drawStepForwardBack: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,s=h*0.6;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.fillRect(w*0.2,s,w*0.1,h*0.05);ctx.fillRect(w*0.4,s,w*0.1,h*0.05);ctx.beginPath();ctx.moveTo(w*0.45,s-h*0.1);ctx.lineTo(w*0.75,s-h*0.1);ctx.lineTo(w*0.7,s-h*0.15);ctx.moveTo(w*0.75,s-h*0.1);ctx.lineTo(w*0.7,s-h*0.05);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.75,s+h*0.1);ctx.lineTo(w*0.45,s+h*0.1);ctx.lineTo(w*0.5,s+h*0.15);ctx.moveTo(w*0.45,s+h*0.1);ctx.lineTo(w*0.5,s+h*0.05);ctx.stroke(); },
+            drawLateralMovement: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,s=h*0.6;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.fillRect(w*0.2,s,w*0.1,h*0.05);ctx.fillRect(w*0.3,s,w*0.1,h*0.05);ctx.beginPath();ctx.moveTo(w*0.4,s-h*0.1);ctx.lineTo(w*0.1,s-h*0.1);ctx.lineTo(w*0.15,s-h*0.15);ctx.moveTo(w*0.1,s-h*0.1);ctx.lineTo(w*0.15,s-h*0.05);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.5,s+h*0.1);ctx.lineTo(w*0.8,s+h*0.1);ctx.lineTo(w*0.75,s+h*0.15);ctx.moveTo(w*0.8,s+h*0.1);ctx.lineTo(w*0.75,s+h*0.05);ctx.stroke(); },
+            drawPivoting: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,cx=w/2,cy=h/2;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.arc(cx,cy,w*0.1,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(cx+w*0.15,cy+h*0.15);ctx.lineTo(cx+w*0.35,cy+h*0.35);ctx.stroke();ctx.beginPath();ctx.arc(cx+w*0.15,cy-h*0.15,w*0.2,Math.PI*0.2,Math.PI*1.8,true);ctx.stroke();ctx.beginPath();ctx.moveTo(cx+w*0.33,cy-h*0.16);ctx.lineTo(cx+w*0.3,cy-h*0.25);ctx.moveTo(cx+w*0.33,cy-h*0.16);ctx.lineTo(cx+w*0.24,cy-h*0.18);ctx.stroke(); },
+            drawJab: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,sx=w*0.2,sy=h/2;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.moveTo(sx-w*0.1,sy-h*0.2);ctx.lineTo(sx-w*0.1,sy+h*0.2);ctx.stroke();ctx.beginPath();ctx.arc(sx-w*0.1,sy-h*0.3,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+w*0.4,sy);ctx.stroke();ctx.fillRect(sx+w*0.4,sy-h*0.05,w*0.1,h*0.1);ctx.beginPath();ctx.arc(sx+w*0.6,sy,w*0.05,0,Math.PI*2);ctx.stroke(); },
+            drawCross: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,sx=w*0.2,sy=h/2;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.moveTo(sx-w*0.1,sy-h*0.2);ctx.lineTo(sx-w*0.1,sy+h*0.2);ctx.stroke();ctx.beginPath();ctx.arc(sx-w*0.15,sy+h*0.1,w*0.1,Math.PI*0.5,Math.PI*1.5);ctx.stroke();ctx.beginPath();ctx.arc(sx-w*0.1,sy-h*0.3,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(sx+w*0.1,sy+h*0.05);ctx.lineTo(sx+w*0.5,sy);ctx.stroke();ctx.fillRect(sx+w*0.5,sy-h*0.05,w*0.1,h*0.1);ctx.beginPath();ctx.arc(sx+w*0.7,sy,w*0.05,0,Math.PI*2);ctx.stroke(); },
+            drawLeadHook: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,cx=w/2,sy=h*0.7;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.moveTo(cx,sy-h*0.4);ctx.lineTo(cx,sy-h*0.1);ctx.stroke();ctx.beginPath();ctx.arc(cx,sy-h*0.5,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(cx+w*0.2,sy-h*0.2,w*0.25,Math.PI*0.75,Math.PI*1.75);ctx.stroke();ctx.fillRect(cx+w*0.2,sy-h*0.45,w*0.1,h*0.1);ctx.beginPath();ctx.arc(cx+w*0.2,sy-h*0.55,w*0.05,0,Math.PI*2);ctx.stroke(); },
+            drawRearUppercut: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,sx=w*0.3,sy=h*0.8;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.moveTo(sx,sy-h*0.4);ctx.lineTo(sx,sy-h*0.1);ctx.stroke();ctx.beginPath();ctx.arc(sx,sy-h*0.5,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(sx+w*0.1,sy-h*0.1);ctx.lineTo(sx,sy-h*0.4);ctx.stroke();ctx.fillRect(sx-w*0.05,sy-h*0.45,w*0.1,h*0.1);ctx.beginPath();ctx.arc(sx,sy-h*0.55,w*0.05,0,Math.PI*2);ctx.stroke(); },
+            drawParry: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,cy=h/2;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.moveTo(w*0.2,cy);ctx.lineTo(w*0.5,cy);ctx.stroke();ctx.fillRect(w*0.45,cy-h*0.05,w*0.1,h*0.1);ctx.beginPath();ctx.moveTo(w*0.5,cy+h*0.05);ctx.lineTo(w*0.7,cy-h*0.05);ctx.stroke();ctx.fillRect(w*0.65,cy-h*0.1,w*0.1,h*0.1); },
+            drawBlock: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,cy=h/2;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.moveTo(w*0.2,cy);ctx.lineTo(w*0.5,cy);ctx.stroke();ctx.fillRect(w*0.45,cy-h*0.05,w*0.1,h*0.1);ctx.fillRect(w*0.5,cy-h*0.15,w*0.2,h*0.3); },
+            drawSlip: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,cx=w/2,hy=h*0.3;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.arc(cx,hy,w*0.1,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(cx-w*0.3,hy);ctx.lineTo(cx+w*0.3,hy);ctx.stroke();ctx.setLineDash([5,3]);ctx.beginPath();ctx.arc(cx+w*0.15,hy+h*0.15,w*0.1,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(cx+w*0.05,hy+h*0.05);ctx.lineTo(cx+w*0.15,hy+h*0.15);ctx.lineTo(cx+w*0.1,hy+h*0.18);ctx.moveTo(cx+w*0.15,hy+h*0.15);ctx.lineTo(cx+w*0.18,hy+h*0.1);ctx.stroke(); },
+            drawRollWeave: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,cx=w/2,hy=h*0.3;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.arc(cx,hy,w*0.1,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(cx+w*0.2,hy+h*0.1,w*0.3,Math.PI*0.75,Math.PI*1.75);ctx.stroke();ctx.fillRect(cx+w*0.2,hy-h*0.15,w*0.1,h*0.1);ctx.setLineDash([5,3]);ctx.beginPath();ctx.arc(cx,hy+h*0.3,w*0.2,Math.PI,Math.PI*2);ctx.stroke();ctx.setLineDash([]); },
+            drawLeadHand: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,cx=w/2,cy=h/2;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.arc(cx,cy-h*0.2,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(cx,cy-h*0.1);ctx.lineTo(cx,cy+h*0.2);ctx.stroke();ctx.beginPath();ctx.moveTo(cx,cy-h*0.05);ctx.lineTo(cx-w*0.2,cy-h*0.15);ctx.stroke();ctx.fillRect(cx-w*0.25,cy-h*0.2,w*0.1,h*0.1);ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+w*0.15,cy+h*0.1);ctx.stroke(); },
+            drawRearHand: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,cx=w/2,cy=h/2;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.arc(cx,cy-h*0.2,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(cx,cy-h*0.1);ctx.lineTo(cx,cy+h*0.2);ctx.stroke();ctx.beginPath();ctx.moveTo(cx,cy-h*0.05);ctx.lineTo(cx+w*0.2,cy-h*0.15);ctx.stroke();ctx.fillRect(cx+w*0.15,cy-h*0.2,w*0.1,h*0.1);ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx-w*0.15,cy+h*0.1);ctx.stroke(); },
+            drawSwitchPunching: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,cx=w/2,cy=h/2;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.arc(cx-w*0.2,cy-h*0.2,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(cx-w*0.2,cy-h*0.1);ctx.lineTo(cx-w*0.2,cy+h*0.2);ctx.stroke();ctx.fillRect(cx-w*0.35,cy-h*0.15,w*0.1,h*0.1);ctx.fillRect(cx-w*0.05,cy-h*0.15,w*0.1,h*0.1);ctx.beginPath();ctx.moveTo(cx-w*0.05,cy+h*0.3);ctx.lineTo(cx+w*0.05,cy+h*0.3);ctx.stroke();ctx.beginPath();ctx.moveTo(cx+w*0.05,cy+h*0.3);ctx.lineTo(cx+w*0.02,cy+h*0.27);ctx.stroke();ctx.beginPath();ctx.moveTo(cx+w*0.05,cy+h*0.3);ctx.lineTo(cx+w*0.02,cy+h*0.33);ctx.stroke();ctx.beginPath();ctx.arc(cx+w*0.2,cy-h*0.2,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(cx+w*0.2,cy-h*0.1);ctx.lineTo(cx+w*0.2,cy+h*0.2);ctx.stroke();ctx.fillRect(cx+w*0.15,cy-h*0.15,w*0.1,h*0.1);ctx.fillRect(cx+w*0.35,cy-h*0.15,w*0.1,h*0.1); },
+            drawPhaseAttacks: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,sy=h/2;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.arc(w*0.2,sy,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.2,sy+h*0.1);ctx.lineTo(w*0.2,sy+h*0.3);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.25,sy+h*0.05);ctx.lineTo(w*0.4,sy+h*0.05);ctx.stroke();ctx.fillRect(w*0.35,sy,w*0.1,h*0.1);ctx.beginPath();ctx.moveTo(w*0.45,sy+h*0.05);ctx.lineTo(w*0.55,sy+h*0.05);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.55,sy+h*0.05);ctx.lineTo(w*0.52,sy+h*0.02);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.55,sy+h*0.05);ctx.lineTo(w*0.52,sy+h*0.08);ctx.stroke();ctx.beginPath();ctx.arc(w*0.7,sy,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.7,sy+h*0.1);ctx.lineTo(w*0.7,sy+h*0.3);ctx.stroke();ctx.setLineDash([5,3]);ctx.beginPath();ctx.moveTo(w*0.25,sy+h*0.2);ctx.lineTo(w*0.4,sy+h*0.2);ctx.stroke();ctx.fillRect(w*0.35,sy+h*0.15,w*0.1,h*0.1);ctx.setLineDash([]); },
+            drawFirstAndThird: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,sy=h/2;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.arc(w*0.2,sy,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.2,sy+h*0.1);ctx.lineTo(w*0.2,sy+h*0.3);ctx.stroke();ctx.fillRect(w*0.15,sy-h*0.05,w*0.1,h*0.1);ctx.beginPath();ctx.arc(w*0.7,sy,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.7,sy+h*0.1);ctx.lineTo(w*0.7,sy+h*0.3);ctx.stroke();ctx.fillRect(w*0.65,sy-h*0.05,w*0.1,h*0.1);ctx.beginPath();ctx.moveTo(w*0.25,sy);ctx.lineTo(w*0.65,sy);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.65,sy);ctx.lineTo(w*0.62,sy-h*0.03);ctx.moveTo(w*0.65,sy);ctx.lineTo(w*0.62,sy+h*0.03);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.65,sy+h*0.15);ctx.lineTo(w*0.25,sy+h*0.15);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.25,sy+h*0.15);ctx.lineTo(w*0.28,sy+h*0.12);ctx.moveTo(w*0.25,sy+h*0.15);ctx.lineTo(w*0.28,sy+h*0.18);ctx.stroke(); },
+            drawBentArmPunches: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,cx=w/2,cy=h/2;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.arc(cx,cy-h*0.2,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(cx,cy-h*0.1);ctx.lineTo(cx,cy+h*0.2);ctx.stroke();ctx.beginPath();ctx.arc(cx+w*0.2,cy-h*0.1,w*0.15,Math.PI*0.75,Math.PI*1.75);ctx.stroke();ctx.fillRect(cx+w*0.15,cy-h*0.25,w*0.1,h*0.1);ctx.beginPath();ctx.moveTo(cx-w*0.1,cy+h*0.1);ctx.lineTo(cx-w*0.1,cy-h*0.05);ctx.stroke();ctx.fillRect(cx-w*0.15,cy-h*0.1,w*0.1,h*0.1); },
+            drawKeepYourShape: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,cx=w/2,fy=h*0.9;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.moveTo(cx,h*0.2);ctx.lineTo(cx,h*0.5);ctx.stroke();ctx.beginPath();ctx.arc(cx,h*0.15,w*0.08,0,Math.PI*2);ctx.stroke();ctx.fillRect(cx-w*0.2,fy-h*0.05,w*0.1,h*0.05);ctx.fillRect(cx+w*0.1,fy-h*0.1,w*0.1,h*0.05);ctx.fillRect(cx-w*0.25,h*0.25,w*0.1,h*0.1);ctx.fillRect(cx+w*0.15,h*0.25,w*0.1,h*0.1);ctx.font=`${w*0.08}px Inter`;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.fillText('STANCE+GUARD',cx-w*0.4,fy+h*0.05); },
+            drawShortMidLongDistance: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,cy=h/2;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.arc(w*0.15,cy,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(w*0.85,cy,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.25,cy-h*0.2);ctx.lineTo(w*0.35,cy-h*0.2);ctx.stroke();ctx.fillText('Short',w*0.28,cy-h*0.25);ctx.beginPath();ctx.moveTo(w*0.25,cy);ctx.lineTo(w*0.55,cy);ctx.stroke();ctx.fillText('Mid',w*0.38,cy-h*0.05);ctx.beginPath();ctx.moveTo(w*0.25,cy+h*0.2);ctx.lineTo(w*0.75,cy+h*0.2);ctx.stroke();ctx.fillText('Long',w*0.48,cy+h*0.15); },
+            drawClosedOpenGuard: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,cy=h/2;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.arc(w*0.25,cy-h*0.2,w*0.08,0,Math.PI*2);ctx.stroke();ctx.fillRect(w*0.2,cy-h*0.1,w*0.1,h*0.2);ctx.fillRect(w*0.3,cy-h*0.1,w*0.1,h*0.2);ctx.fillText('Closed',w*0.2,cy+h*0.25);ctx.beginPath();ctx.arc(w*0.75,cy-h*0.2,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.7,cy-h*0.1);ctx.lineTo(w*0.65,cy+h*0.1);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.8,cy-h*0.1);ctx.lineTo(w*0.85,cy+h*0.1);ctx.stroke();ctx.fillText('Open',w*0.72,cy+h*0.25); },
+            drawPushAway: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,sy=h/2;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.arc(w*0.2,sy,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.2,sy+h*0.1);ctx.lineTo(w*0.2,sy+h*0.3);ctx.stroke();ctx.beginPath();ctx.arc(w*0.7,sy,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.7,sy+h*0.1);ctx.lineTo(w*0.7,sy+h*0.3);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.65,sy+h*0.15);ctx.lineTo(w*0.4,sy+h*0.15);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.4,sy+h*0.15);ctx.lineTo(w*0.43,sy+h*0.12);ctx.moveTo(w*0.4,sy+h*0.15);ctx.lineTo(w*0.43,sy+h*0.18);ctx.stroke();ctx.fillText('Push-Away',w*0.35,sy+h*0.3); },
+            drawTrunkDefense: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,cx=w/2,hy=h*0.3;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.arc(cx,hy,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(cx,hy+h*0.1);ctx.lineTo(cx,hy+h*0.4);ctx.stroke();ctx.beginPath();ctx.moveTo(cx-w*0.3,hy);ctx.lineTo(cx+w*0.3,hy);ctx.stroke();ctx.setLineDash([5,3]);ctx.beginPath();ctx.arc(cx+w*0.15,hy+h*0.15,w*0.1,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);ctx.fillText('Trunk',cx-w*0.2,hy+h*0.55); },
+            drawHandArmDefense: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,cy=h/2;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.moveTo(w*0.2,cy);ctx.lineTo(w*0.5,cy);ctx.stroke();ctx.fillRect(w*0.45,cy-h*0.05,w*0.1,h*0.1);ctx.fillRect(w*0.5,cy-h*0.15,w*0.2,h*0.3);ctx.fillText('Hand/Arm',w*0.4,cy+h*0.25); },
+            drawLegDefense: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,fy=h*0.9;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.arc(w*0.3,fy-h*0.5,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.3,fy-h*0.4);ctx.lineTo(w*0.3,fy-h*0.1);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.3,fy-h*0.1);ctx.lineTo(w*0.2,fy);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.3,fy-h*0.1);ctx.lineTo(w*0.4,fy);ctx.stroke();ctx.setLineDash([5,3]);ctx.beginPath();ctx.moveTo(w*0.4,fy);ctx.lineTo(w*0.55,fy);ctx.stroke();ctx.setLineDash([]);ctx.fillText('Leg(Step)',w*0.3,fy+h*0.05); },
+            drawFootDefense: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,fy=h*0.9;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.arc(w*0.3,fy-h*0.5,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.3,fy-h*0.4);ctx.lineTo(w*0.3,fy-h*0.1);ctx.stroke();ctx.fillRect(w*0.25,fy-h*0.05,w*0.1,h*0.05);ctx.fillRect(w*0.35,fy-h*0.05,w*0.1,h*0.05);ctx.beginPath();ctx.moveTo(w*0.4,fy);ctx.lineTo(w*0.55,fy);ctx.stroke();ctx.beginPath();ctx.moveTo(w*0.55,fy);ctx.lineTo(w*0.52,fy-h*0.03);ctx.moveTo(w*0.55,fy);ctx.lineTo(w*0.52,fy+h*0.03);ctx.stroke();ctx.fillText('Foot(Move)',w*0.3,fy+h*0.05); },
+            drawAngles: function(ctx) { const w=ctx.canvas.width,h=ctx.canvas.height,cx=w/2,cy=h/2;ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;ctx.fillStyle='rgba(255,255,255,0.9)';ctx.beginPath();ctx.arc(cx-w*0.3,cy,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(cx+w*0.3,cy,w*0.08,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(cx-w*0.2,cy-h*0.2);ctx.lineTo(cx+w*0.2,cy-h*0.2);ctx.stroke();ctx.fillText('Angle 1',cx-w*0.1,cy-h*0.25);ctx.beginPath();ctx.moveTo(cx-w*0.2,cy+h*0.2);ctx.lineTo(cx+w*0.2,cy+h*0.2);ctx.stroke();ctx.fillText('Angle 2',cx-w*0.1,cy+h*0.25); },
+        };
+
+        // --- UI RENDERING & HELPER FUNCTIONS ---
+
+        function switchTab(tabId) {
+            state.currentTab = tabId;
+            document.querySelectorAll('.nav-tab').forEach(tab => {
+                tab.classList.toggle('tab-active', tab.dataset.tab === tabId);
+                tab.classList.toggle('tab-inactive', tab.dataset.tab !== tabId);
+            });
+            document.querySelectorAll('.content-section').forEach(section => {
+                section.classList.toggle('active', section.id === tabId);
+            });
+            if (tabId === 'terminology' || tabId === 'skills-library') {
+                renderAllCanvases();
+            }
+        }
+        
+        function renderAllCanvases() {
+            document.querySelectorAll('.diagram-canvas').forEach(canvas => {
+                const functionName = canvas.dataset.diagram;
+                if (diagramFunctions[functionName]) {
+                    diagramFunctions[functionName](canvas.getContext('2d'));
+                }
+            });
+        }
+
+        function renderSkillsLibrary() {
+            const container = document.getElementById('skills-container');
+            container.innerHTML = data.skills.map(skill => `
+                <div class="perspective h-48">
+                    <div class="card relative w-full h-full" data-skill-id="${skill.id}">
+                        <div class="card-inner">
+                            <div class="card-front bg-white rounded-xl shadow-md p-2 flex flex-col justify-center items-center text-center cursor-pointer">
+                                <h4 class="font-bold text-indigo-700">${skill.name}</h4>
+                                <p class="text-xs text-slate-500">${skill.category}</p>
+                            </div>
+                            <div class="card-back bg-indigo-600 text-white rounded-xl shadow-md p-3 flex flex-col justify-center items-center text-center cursor-pointer">
+                                <h5 class="font-semibold">${skill.name}</h5>
+                                <p class="text-sm text-indigo-200">${skill.description}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function renderTerminology() {
+            const container = document.getElementById('terminology-container');
+            container.innerHTML = data.terminology.map(term => `
+                <div class="perspective h-56">
+                    <div class="card relative w-full h-full" data-term-id="${term.id}">
+                        <div class="card-inner">
+                            <div class="card-front bg-white rounded-xl shadow-md p-2 flex flex-col justify-center items-center text-center cursor-pointer">
+                                <h4 class="font-bold text-slate-800">${term.name}</h4>
+                            </div>
+                            <div class="card-back bg-slate-800 text-white rounded-xl shadow-md p-3 flex flex-col justify-center items-center text-center cursor-pointer">
+                                <h5 class="font-semibold">${term.name}</h5>
+                                <p class="text-xs text-slate-300 mb-1">${term.definition}</p>
+                                <canvas class="diagram-canvas" data-diagram="${term.diagram}" width="140" height="140"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderChecklists() {
+            const safetyContainer = document.getElementById('safety-checklist');
+            const cornerContainer = document.getElementById('corner-checklist');
+            const createChecklistItem = (text) => `<li class="flex items-center"><input type="checkbox" class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"><label class="ml-3 block text-sm text-slate-700">${text}</label></li>`;
+            safetyContainer.innerHTML = data.safetyChecklist.map(createChecklistItem).join('');
+            cornerContainer.innerHTML = data.cornerChecklist.map(createChecklistItem).join('');
+        }
+
+        function renderPreSavedSessions() {
+            const container = document.getElementById('presaved-sessions-container');
+            container.innerHTML = data.preSavedSessions.map(session => `
+                <div class="flex items-center justify-between bg-slate-100 p-2 rounded-lg">
+                    <div>
+                        <p class="text-sm font-medium text-slate-800">${session.name}</p>
+                        <p class="text-xs text-slate-500">${session.description}</p>
+                    </div>
+                    <button data-combo-id="${session.id}" class="load-combo-btn bg-sky-500 text-white text-xs font-bold w-6 h-6 rounded-full hover:bg-sky-600 transition-all duration-200">+</button>
+                </div>
+            `).join('');
+        }
+        
+        function renderDrillSelection() {
+            const container = document.getElementById('drill-selection');
+            const groupedSkills = data.skills.reduce((acc, skill) => {
+                (acc[skill.category] = acc[skill.category] || []).push(skill);
+                return acc;
+            }, {});
+
+            container.innerHTML = Object.entries(groupedSkills).map(([category, skills]) => `
+                <div>
+                    <h4 class="text-md font-bold text-slate-600 mb-2 border-b pb-1">${category}</h4>
+                    <div class="space-y-2">
+                        ${skills.map(skill => `
+                            <div class="flex items-center justify-between bg-slate-100 p-2 rounded-lg">
+                                <span class="text-sm font-medium">${skill.name}</span>
+                                <button data-skill-id="${skill.id}" class="add-drill-btn bg-indigo-500 text-white text-xs font-bold w-6 h-6 rounded-full hover:bg-indigo-600 transition-all duration-200">+</button>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderCustomSessionPlan() {
+            const container = document.getElementById('custom-session-plan');
+            if (state.customSessionDrills.length === 0) {
+                container.innerHTML = `<p class="text-slate-400">Select drills from the right to add them here.</p>`;
+                return;
+            }
+            container.innerHTML = state.customSessionDrills.map((drillId, index) => {
+                const skill = data.skills.find(s => s.id === drillId);
+                return `<div class="flex items-center justify-between bg-white p-2 rounded-lg shadow-sm"><span class="text-sm font-medium">${skill.name}</span><button data-drill-index="${index}" class="remove-drill-btn bg-red-500 text-white text-xs font-bold w-6 h-6 rounded-full hover:bg-red-600 transition-colors">-</button></div>`;
+            }).join('');
+        }
+        
+        function populateSessionSelects() {
+            const selects = [document.getElementById('load-session-select'), document.getElementById('monday-session-select'), document.getElementById('thursday-session-select')];
+            selects.forEach(select => {
+                const currentValue = select.value;
+                select.innerHTML = '<option value="">-- Select a Session --</option>';
+                state.savedSessions.forEach(session => {
+                    select.innerHTML += `<option value="${session.id}">${session.name}</option>`;
+                });
+                if (state.savedSessions.find(s => s.id === currentValue)) {
+                    select.value = currentValue;
+                }
+            });
+            document.getElementById('monday-session-select').value = state.weeklyPlan.monday || '';
+            document.getElementById('thursday-session-select').value = state.weeklyPlan.thursday || '';
+        }
+
+        function renderDayDrills(day) {
+            const sessionId = state.weeklyPlan[day];
+            const container = document.getElementById(`${day}-drills`);
+            const session = state.savedSessions.find(s => s.id === sessionId);
+
+            if (!session || !session.drills || session.drills.length === 0) {
+                container.innerHTML = `<div class="text-center py-4"><p class="text-slate-400 mb-3">No session assigned.</p><button class="go-to-builder-btn bg-indigo-100 text-indigo-700 text-sm font-semibold px-3 py-1 rounded-md hover:bg-indigo-200">Create a Session</button></div>`;
+                return;
+            }
+            
+            const categoryCounts = session.drills.reduce((acc, drillId) => {
+                const skill = data.skills.find(s => s.id === drillId);
+                if (skill) {
+                    acc[skill.category] = (acc[skill.category] || 0) + 1;
+                }
+                return acc;
+            }, {});
+
+            const summary = Object.entries(categoryCounts).map(([cat, count]) => `${count} ${cat}`).join(', ');
+
+            container.innerHTML = session.drills.map(drillId => {
+                const skill = data.skills.find(s => s.id === drillId);
+                return `<div class="text-sm p-1 bg-white rounded">${skill.name}</div>`;
+            }).join('') + `<p class="text-xs text-slate-500 mt-3 pt-2 border-t"><b>Focus:</b> ${summary}</p>`;
+        }
+        
+        function showUserMessage(message, isError = false) {
+            const msgEl = document.getElementById('session-builder-message');
+            msgEl.textContent = message;
+            msgEl.classList.toggle('text-red-600', isError);
+            msgEl.classList.toggle('text-green-600', !isError);
+            setTimeout(() => {
+                msgEl.textContent = '';
+                msgEl.className = 'text-sm mt-2 text-center h-4';
+            }, 3000);
+        }
+
+        // --- CHART.JS FUNCTIONS ---
+        let focusChart = null;
+        function updateFocusChart() {
+            const ctx = document.getElementById('focusChart').getContext('2d');
+            const categoryCounts = { 'Footwork': 0, 'Attack': 0, 'Defence': 0 };
+            Object.values(state.weeklyPlan).forEach(sessionId => {
+                if (sessionId) {
+                    const session = state.savedSessions.find(s => s.id === sessionId);
+                    if (session && session.drills) {
+                        session.drills.forEach(drillId => {
+                            const skill = data.skills.find(s => s.id === drillId);
+                            if (skill && categoryCounts.hasOwnProperty(skill.category)) {
+                                categoryCounts[skill.category]++;
+                            }
+                        });
+                    }
+                }
+            });
+
+            const chartData = {
+                labels: Object.keys(categoryCounts),
+                datasets: [{
+                    data: Object.values(categoryCounts),
+                    backgroundColor: ['#34d399', '#ef4444', '#3b82f6'],
+                    borderColor: '#f8fafc',
+                    borderWidth: 2,
+                }]
+            };
+
+            if (focusChart) {
+                focusChart.data = chartData;
+                focusChart.update();
+            } else {
+                focusChart = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: chartData,
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom', labels: { color: '#475569', font: { size: 14 } } },
+                            tooltip: { callbacks: { label: (c) => `${c.label || ''}: ${c.parsed || 0}` } }
+                        },
+                        cutout: '60%'
+                    }
+                });
+            }
+        }
+
+        // --- FIREBASE & DATA LOGIC ---
+        async function initializeFirebase() {
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        document.getElementById('user-info').textContent = `User ID: ${userId.substring(0, 8)}...`;
+                        isAuthReady = true;
+                        await attachFirestoreListener();
+                    } else {
+                        isAuthReady = false;
+                        if (unsubscribeSessions) unsubscribeSessions();
+                    }
+                });
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Firebase Initialization Error:", error);
+                document.getElementById('user-info').textContent = "Offline Mode";
+            }
+        }
+        
+        async function attachFirestoreListener() {
+            if (!isAuthReady || !userId) return;
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+            const sessionsColPath = `/artifacts/${appId}/users/${userId}/sessions`;
+            const q = collection(db, sessionsColPath);
+            const loadingIndicator = document.getElementById('saved-sessions-loading');
+            loadingIndicator.classList.add('active');
+            unsubscribeSessions = onSnapshot(q, (snapshot) => {
+                state.savedSessions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                populateSessionSelects();
+                renderDayDrills('monday');
+                renderDayDrills('thursday');
+                updateFocusChart();
+                loadingIndicator.classList.remove('active');
+            }, (error) => {
+                console.error("Error fetching sessions:", error);
+                loadingIndicator.classList.remove('active');
+            });
+        }
+
+        async function saveSessionToFirestore(sessionId, name, drills) {
+            if (!isAuthReady || !userId) {
+                showUserMessage("Cannot save session: User not authenticated.", true);
+                return;
+            }
+            const loadingIndicator = document.getElementById('session-builder-loading');
+            loadingIndicator.classList.add('active');
+            try {
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+                const sessionDocRef = doc(db, `/artifacts/${appId}/users/${userId}/sessions`, sessionId || name.replace(/\s+/g, '-').toLowerCase());
+                await setDoc(sessionDocRef, { name, drills }, { merge: true });
+                showUserMessage('Session saved successfully!');
+            } catch (error) {
+                console.error("Error saving session:", error);
+                showUserMessage("Error saving session. See console for details.", true);
+            } finally {
+                loadingIndicator.classList.remove('active');
+            }
+        }
+
+        async function deleteSessionFromFirestore(sessionId) {
+            if (!isAuthReady || !userId || !sessionId) return;
+            const userConfirmed = await showConfirmationModal('Are you sure you want to delete this session?');
+            if (!userConfirmed) return;
+            try {
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+                const sessionDocRef = doc(db, `/artifacts/${appId}/users/${userId}/sessions`, sessionId);
+                await deleteDoc(sessionDocRef);
+                if (state.weeklyPlan.monday === sessionId) state.weeklyPlan.monday = null;
+                if (state.weeklyPlan.thursday === sessionId) state.weeklyPlan.thursday = null;
+                showUserMessage('Session deleted.');
+            } catch (error) {
+                console.error("Error deleting session:", error);
+                showUserMessage("Error deleting session.", true);
+            }
+        }
+        
+        function showConfirmationModal(message) {
+            return new Promise(resolve => {
+                const modal = document.getElementById('confirmation-modal');
+                const confirmBtn = document.getElementById('modal-confirm-btn');
+                const cancelBtn = document.getElementById('modal-cancel-btn');
+                document.getElementById('modal-message').textContent = message;
+                modal.classList.add('active');
+                const close = (value) => {
+                    modal.classList.remove('active');
+                    confirmBtn.onclick = null;
+                    cancelBtn.onclick = null;
+                    resolve(value);
+                };
+                confirmBtn.onclick = () => close(true);
+                cancelBtn.onclick = () => close(false);
+            });
+        }
+
+        // --- EVENT HANDLERS ---
+        function addEventListeners() {
+            document.querySelector('nav').addEventListener('click', (e) => {
+                const navTab = e.target.closest('.nav-tab');
+                if (navTab) {
+                    switchTab(navTab.dataset.tab);
+                }
+            });
+
+            document.querySelector('main').addEventListener('click', (e) => {
+                const card = e.target.closest('.card');
+                if (card) {
+                    card.classList.toggle('is-flipped');
+                    if (card.dataset.termId && card.classList.contains('is-flipped')) {
+                        renderAllCanvases();
+                    }
+                }
+                if (e.target.matches('.go-to-builder-btn')) {
+                    switchTab('session-builder');
+                }
+            });
+            
+            document.getElementById('drill-selection').addEventListener('click', (e) => {
+                if (e.target.matches('.add-drill-btn')) {
+                    const button = e.target;
+                    const skillId = button.dataset.skillId;
+                    state.customSessionDrills.push(skillId);
+                    renderCustomSessionPlan();
+                    // Visual feedback
+                    button.innerHTML = '&#10003;'; // Checkmark
+                    button.classList.add('drill-added');
+                    setTimeout(() => {
+                        button.innerHTML = '+';
+                        button.classList.remove('drill-added');
+                    }, 1000);
+                }
+            });
+
+            document.getElementById('presaved-sessions-container').addEventListener('click', (e) => {
+                if(e.target.matches('.load-combo-btn')) {
+                    const comboId = e.target.dataset.comboId;
+                    const combo = data.preSavedSessions.find(c => c.id === comboId);
+                    if (combo) {
+                        state.customSessionDrills = [...combo.drills];
+                        document.getElementById('session-name-input').value = combo.name;
+                        renderCustomSessionPlan();
+                        showUserMessage(`Loaded "${combo.name}"`);
+                    }
+                }
+            });
+
+            document.getElementById('custom-session-plan').addEventListener('click', (e) => {
+                if (e.target.matches('.remove-drill-btn')) {
+                    const index = parseInt(e.target.dataset.drillIndex, 10);
+                    state.customSessionDrills.splice(index, 1);
+                    renderCustomSessionPlan();
+                }
+            });
+
+            document.getElementById('clear-session-btn').addEventListener('click', () => {
+                state.customSessionDrills = [];
+                document.getElementById('session-name-input').value = '';
+                renderCustomSessionPlan();
+            });
+
+            document.getElementById('save-session-btn').addEventListener('click', () => {
+                const sessionName = document.getElementById('session-name-input').value.trim();
+                if (!sessionName) {
+                    showUserMessage("Please enter a name for the session.", true);
+                    return;
+                }
+                if (state.customSessionDrills.length === 0) {
+                    showUserMessage("Please add at least one drill to the session.", true);
+                    return;
+                }
+                saveSessionToFirestore(null, sessionName, state.customSessionDrills);
+            });
+
+            document.getElementById('load-selected-session-btn').addEventListener('click', () => {
+                const sessionId = document.getElementById('load-session-select').value;
+                if (sessionId) {
+                    const session = state.savedSessions.find(s => s.id === sessionId);
+                    if (session) {
+                        document.getElementById('session-name-input').value = session.name;
+                        state.customSessionDrills = [...session.drills];
+                        renderCustomSessionPlan();
+                    }
+                }
+            });
+
+            document.getElementById('delete-selected-session-btn').addEventListener('click', () => {
+                const sessionId = document.getElementById('load-session-select').value;
+                if (sessionId) {
+                    deleteSessionFromFirestore(sessionId);
+                } else {
+                    showUserMessage("Please select a session to delete.", true);
+                }
+            });
+
+            document.querySelectorAll('.day-session-select').forEach(select => {
+                select.addEventListener('change', (e) => {
+                    const day = e.target.dataset.day;
+                    const sessionId = e.target.value;
+                    state.weeklyPlan[day] = sessionId || null;
+                    renderDayDrills(day);
+                    updateFocusChart();
+                });
+            });
+        }
+
+        // --- INITIALIZATION ---
+        function init() {
+            switchTab('weekly-plan');
+            renderSkillsLibrary();
+            renderTerminology();
+            renderChecklists();
+            renderPreSavedSessions();
+            renderDrillSelection();
+            renderCustomSessionPlan();
+            updateFocusChart();
+            addEventListeners();
+            initializeFirebase();
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', () => {
+                    navigator.serviceWorker.register('/service-worker.js')
+                        .then(reg => console.log('ServiceWorker registration successful.'))
+                        .catch(err => console.log('ServiceWorker registration failed: ', err));
+                });
+            }
+        }
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
